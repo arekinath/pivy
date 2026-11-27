@@ -363,6 +363,7 @@ is_uninit(struct piv_token *tok)
 {
 	const struct piv_fascn *fascn;
 	const struct piv_chuid *chuid;
+	errf_t *err;
 	chuid = piv_token_chuid(tok);
 	if (chuid == NULL)
 		return (1);
@@ -375,10 +376,18 @@ is_uninit(struct piv_token *tok)
 	    strcmp(piv_fascn_get_system_code(fascn), "0000") != 0 &&
 	    strcmp(piv_fascn_get_cred_number(fascn), "000000") != 0)
 		return (0);
-	if (strcmp(piv_chuid_get_guidhex(chuid),
-	    "00000000000000000000000000000000") == 0)
-		return (1);
-	return (0);
+	if ((err = piv_txn_begin(tok)))
+		return (0);
+	if ((err = piv_select(tok))) {
+		piv_txn_end(tok);
+		return (0);
+	}
+	if ((err = piv_read_all_certs(tok)))
+		errf_free(err);
+	piv_txn_end(tok);
+	if (piv_slot_next(tok, NULL) != NULL)
+		return (0);
+	return (1);
 }
 
 static errf_t *
